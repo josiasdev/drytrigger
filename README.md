@@ -86,13 +86,23 @@ Current status: Day 1-2 contract, tests, and Testnet deployment are completed. O
 
 ## How to Run
 
-Run the contract tests (current Day 1 deliverable):
+One-command run (worker + web):
+
+```bash
+docker compose up --build
+```
+
+Services:
+- Web dashboard: http://localhost:3000
+- Oracle worker: http://localhost:8000/health
+
+Contract tests:
 
 ```bash
 cargo test --manifest-path contracts/drytrigger_vault/Cargo.toml
 ```
 
-Full stack one-command run (`docker-compose`) will be added when the oracle worker and web dashboard are integrated.
+For local (non-Docker) setup and on-chain oracle configuration, see `AGENTS.md`.
 
 ## Tech Stack
 

@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any
 
 import httpx
@@ -143,28 +143,43 @@ async def fetch_open_meteo_mm(client: httpx.AsyncClient, lat: float, lon: float,
 
 
 async def fetch_nasa_power_mm(client: httpx.AsyncClient, lat: float, lon: float, date_utc: str) -> int:
-    date_compact = date_utc.replace("-", "")
-    params = {
-        "parameters": "PRECTOTCORR",
-        "community": "AG",
-        "longitude": lon,
-        "latitude": lat,
-        "start": date_compact,
-        "end": date_compact,
-        "format": "JSON",
-    }
-    resp = await client.get(NASA_POWER_BASE_URL, params=params)
-    resp.raise_for_status()
-    data = resp.json()
+    # NASA POWER daily data can lag by 1-2 days; fall back to previous day if missing.
+    candidates = [date_utc]
     try:
-        value = data["properties"]["parameter"]["PRECTOTCORR"][date_compact]
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail="NASA POWER returned no precipitation data") from exc
-    mm = float(value)
-    # NASA POWER uses -999 for missing values in some cases
-    if mm < 0:
-        raise HTTPException(status_code=502, detail="NASA POWER returned missing precipitation value")
-    return int(round(mm))
+        dt = datetime.strptime(date_utc, "%Y-%m-%d")
+        candidates.append((dt - timedelta(days=1)).strftime("%Y-%m-%d"))
+        candidates.append((dt - timedelta(days=2)).strftime("%Y-%m-%d"))
+    except ValueError:
+        pass
+
+    last_error = "NASA POWER returned no precipitation data"
+    for candidate in candidates:
+        date_compact = candidate.replace("-", "")
+        params = {
+            "parameters": "PRECTOTCORR",
+            "community": "AG",
+            "longitude": lon,
+            "latitude": lat,
+            "start": date_compact,
+            "end": date_compact,
+            "format": "JSON",
+        }
+        resp = await client.get(NASA_POWER_BASE_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        try:
+            value = data["properties"]["parameter"]["PRECTOTCORR"][date_compact]
+        except Exception:
+            last_error = "NASA POWER returned no precipitation data"
+            continue
+        mm = float(value)
+        # NASA POWER uses -999 for missing values in some cases
+        if mm < 0:
+            last_error = "NASA POWER returned missing precipitation value"
+            continue
+        return int(round(mm))
+
+    raise HTTPException(status_code=502, detail=last_error)
 
 
 async def collect_weather(

@@ -1,0 +1,39 @@
+services:
+  oracle-worker:
+    build:
+      context: ./oracle-worker
+    ports:
+      - "8000:8000"
+    environment:
+      STELLAR_NETWORK: ${STELLAR_NETWORK:-testnet}
+      STELLAR_RPC_URL: ${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      DRYTRIGGER_CONTRACT_ID: ${DRYTRIGGER_CONTRACT_ID:-CCC472W4MM5YPHORGOSGJVXQXHBVIDGMTW6TAK5U5DTJTIUANIWW5QKP}
+      ORACLE_SECRET_KEY: ${ORACLE_SECRET_KEY:-}
+      ORACLE_IDENTITY: ${ORACLE_IDENTITY:-drytrigger-deployer}
+      ORACLE_ADDRESS: ${ORACLE_ADDRESS:-GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH7DQC2QNSTKXKTPJNAJDA}
+      OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-https://api.open-meteo.com/v1/forecast}
+      NASA_POWER_BASE_URL: ${NASA_POWER_BASE_URL:-https://power.larc.nasa.gov/api/temporal/daily/point}
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-15}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_STELLAR_NETWORK: ${NEXT_PUBLIC_STELLAR_NETWORK:-testnet}
+        NEXT_PUBLIC_RPC_URL: ${NEXT_PUBLIC_RPC_URL:-https://soroban-testnet.stellar.org}
+        NEXT_PUBLIC_NETWORK_PASSPHRASE: ${NEXT_PUBLIC_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+        NEXT_PUBLIC_CONTRACT_ID: ${NEXT_PUBLIC_CONTRACT_ID:-CCC472W4MM5YPHORGOSGJVXQXHBVIDGMTW6TAK5U5DTJTIUANIWW5QKP}
+        NEXT_PUBLIC_ORACLE_WORKER_URL: ${NEXT_PUBLIC_ORACLE_WORKER_URL:-http://localhost:8000}
+        NEXT_PUBLIC_EXPLORER_BASE_URL: ${NEXT_PUBLIC_EXPLORER_BASE_URL:-https://stellar.expert/explorer/testnet}
+        NEXT_PUBLIC_NATIVE_TOKEN_ID: ${NEXT_PUBLIC_NATIVE_TOKEN_ID:-CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC}
+    ports:
+      - "3000:3000"
+    depends_on:
+      oracle-worker:
+        condition: service_healthy
