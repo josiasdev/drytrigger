@@ -1,0 +1,22 @@
+{
+  "name": "drytrigger-demo-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/Root.tsx",
+    "render": "remotion render src/Root.tsx DryTriggerDemo out/drytrigger-demo.mp4",
+    "render:fast": "remotion render src/Root.tsx DryTriggerDemo out/drytrigger-demo.mp4 --crf=28"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.240",
+    "@remotion/google-fonts": "4.0.240",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.240"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.7.2"
+  }
+}
