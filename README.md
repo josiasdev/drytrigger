@@ -79,10 +79,10 @@ Public interface:
 
 ## Transparency (Real vs. Simulated)
 
-- **Real weather mode (planned):** fetch real precipitation from Open-Meteo and NASA POWER for selected coordinates.
-- **Drought simulation mode (planned, demo):** clearly labeled in the UI and docs. It allows judges to submit an oracle reading below the threshold to trigger an automatic payout on Testnet on demand.
+- **Real weather mode:** fetch real precipitation from Open-Meteo and NASA POWER for selected coordinates.
+- **Drought simulation mode (demo):** clearly labeled in the UI and docs. It allows judges to submit an oracle reading below the threshold to trigger an automatic payout on Testnet on demand.
 
-Current status: Day 1-2 contract, tests, and Testnet deployment are completed. Oracle worker, web dashboard, and Docker packaging are planned in the next phases.
+Current status: contract, tests, oracle worker, web dashboard, Testnet deployment, and Docker packaging are completed. Submission evidence includes real on-chain policy creation and payout transactions.
 
 ## How to Run
 
@@ -122,8 +122,10 @@ For local (non-Docker) setup and on-chain oracle configuration, see `AGENTS.md`.
   - https://stellar.expert/explorer/testnet/tx/4ad34d4b42eba632feb41d92b2c4a31752c867acf006fcbecca72d4e63f23f05
 - TX Hash #1 (fund_pool): `203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b`
   - https://stellar.expert/explorer/testnet/tx/203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b
-- TX Hash #2 (create_policy): pending
-- TX Hash #3 (`report_and_settle` payout): pending
+- TX Hash #2 (create_policy): `98a4f5581b61980897b708fb073c05e6e33e5296b1e81eefc0f4fc79a7dd6bb3`
+  - https://stellar.expert/explorer/testnet/tx/98a4f5581b61980897b708fb073c05e6e33e5296b1e81eefc0f4fc79a7dd6bb3
+- TX Hash #3 (`report_and_settle` payout): `32ef90436d094550ee32d1e631c2bb4f9b9df1b93e853b30334265e5a04176e1`
+  - https://stellar.expert/explorer/testnet/tx/32ef90436d094550ee32d1e631c2bb4f9b9df1b93e853b30334265e5a04176e1
 
 Testnet demo config (public): admin/oracle `GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH7DQC2QNSTKXKTPJNAJDA`, token (native SAC) `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, `max_staleness_ms=3600000`.
 
