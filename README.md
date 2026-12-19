@@ -82,7 +82,7 @@ Public interface:
 - **Real weather mode (planned):** fetch real precipitation from Open-Meteo and NASA POWER for selected coordinates.
 - **Drought simulation mode (planned, demo):** clearly labeled in the UI and docs. It allows judges to submit an oracle reading below the threshold to trigger an automatic payout on Testnet on demand.
 
-Current status: Day 1 contract and tests are implemented. Oracle worker, web dashboard, and Docker packaging are planned in the next phases.
+Current status: Day 1-2 contract, tests, and Testnet deployment are completed. Oracle worker, web dashboard, and Docker packaging are planned in the next phases.
 
 ## How to Run
 
@@ -103,13 +103,19 @@ Full stack one-command run (`docker-compose`) will be added when the oracle work
 
 ## On-Chain Evidence (Testnet)
 
-Pending deployment. This section will be updated with:
+- Contract ID (`drytrigger_vault`): `CCC472W4MM5YPHORGOSGJVXQXHBVIDGMTW6TAK5U5DTJTIUANIWW5QKP`
+- WASM upload TX: `a4a3621c2f5db107aad21d716bdf1457d772c77fc6ab17722d2bd9208a2807b7`
+  - https://stellar.expert/explorer/testnet/tx/a4a3621c2f5db107aad21d716bdf1457d772c77fc6ab17722d2bd9208a2807b7
+- Contract deploy TX: `c36b6745158b1484a03e0dea7dd01cc45391547d04d3a7c6df22f31fc78e8b37`
+  - https://stellar.expert/explorer/testnet/tx/c36b6745158b1484a03e0dea7dd01cc45391547d04d3a7c6df22f31fc78e8b37
+- TX Hash #1 (init): `4ad34d4b42eba632feb41d92b2c4a31752c867acf006fcbecca72d4e63f23f05`
+  - https://stellar.expert/explorer/testnet/tx/4ad34d4b42eba632feb41d92b2c4a31752c867acf006fcbecca72d4e63f23f05
+- TX Hash #1 (fund_pool): `203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b`
+  - https://stellar.expert/explorer/testnet/tx/203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b
+- TX Hash #2 (create_policy): pending
+- TX Hash #3 (`report_and_settle` payout): pending
 
-- Contract ID (`drytrigger_vault`)
-- TX Hash #1: contract initialization / pool funding
-- TX Hash #2: policy creation
-- TX Hash #3: `report_and_settle` triggering automatic payout
-- Stellar Expert links for each transaction
+Testnet demo config (public): admin/oracle `GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH7DQC2QNSTKXKTPJNAJDA`, token (native SAC) `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, `max_staleness_ms=3600000`.
 
 ## Security Notes
 
