@@ -1,0 +1,25 @@
+# Rust / Soroban
+**/target/
+**/test_snapshots/
+
+# OS / editor
+.DS_Store
+*.swp
+*.swo
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Node (future web)
+node_modules/
+.next/
+out/
+dist/
+
+# Python (future worker)
+__pycache__/
+*.pyc
+.venv/
+venv/
