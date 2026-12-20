@@ -205,3 +205,11 @@ AI tools were used transparently to accelerate specific parts of DryTrigger duri
 ## License
 
 TBD.
+
+## Author
+
+Josias Batista
+
+- GitHub: https://github.com/josiasdev
+- LinkedIn: https://www.linkedin.com/in/josias-batista/
+- Portfolio: https://josias-batista-portfolio.vercel.app

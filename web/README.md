@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DryTrigger Web
 
-## Getting Started
+Frontend dashboard for DryTrigger, a parametric drought insurance prototype on Stellar Testnet.
 
-First, run the development server:
+This app allows users to connect a Stellar wallet, create a policy, check live weather data, and trigger a demo drought settlement flow.
+
+## Requirements
+
+- Node.js 22.12 or newer
+- npm
+- A running DryTrigger oracle worker (for weather checks and demo settlement)
+
+## Setup
+
+```bash
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` in your browser.
+
+## Environment variables
+
+The frontend reads these values from `.env.local`:
+
+- `NEXT_PUBLIC_STELLAR_NETWORK`: Stellar network name (default: `testnet`)
+- `NEXT_PUBLIC_RPC_URL`: Soroban RPC URL
+- `NEXT_PUBLIC_NETWORK_PASSPHRASE`: Stellar network passphrase
+- `NEXT_PUBLIC_CONTRACT_ID`: DryTrigger contract ID
+- `NEXT_PUBLIC_ORACLE_WORKER_URL`: Oracle worker base URL
+- `NEXT_PUBLIC_EXPLORER_BASE_URL`: Stellar Explorer base URL
+- `NEXT_PUBLIC_NATIVE_TOKEN_ID`: Native token contract ID used for pool balance reads
+
+## Available scripts
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run build
+npm run start
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Demo modes
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Check live weather**: fetches real rainfall data from the oracle worker (Open-Meteo and NASA POWER).
+- **Simulate drought (demo)**: sends a simulated drought report through the oracle worker to demonstrate the on-chain payout flow on Stellar Testnet.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The demo drought mode is a test input. It does not represent a real drought event.
 
-## Learn More
+## Notes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- No private keys or secrets should be committed.
+- For the full project setup (contract, oracle worker, Docker), see the repository root `README.md`.
