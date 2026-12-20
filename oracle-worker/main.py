@@ -258,6 +258,31 @@ def resolve_oracle_address() -> str:
     )
 
 
+CONTRACT_ERROR_NAMES = {
+    1: "AlreadyInitialized (contract was already initialized)",
+    2: "NotInitialized (contract is not initialized)",
+    3: "Unauthorized (only the authorized oracle can submit reports)",
+    4: "PolicyNotFound (policy ID does not exist)",
+    5: "PolicyInactive (policy is already settled or inactive)",
+    6: "PolicyExpired (policy duration has ended)",
+    7: "StaleReport (weather report is older than the allowed max age)",
+    8: "DivergenceTooHigh (weather sources differ more than the allowed gap)",
+    9: "AmountInvalid (amount must be greater than zero)",
+    10: "LocationInvalid (latitude/longitude is invalid)",
+}
+
+
+def explain_contract_error(output: str) -> str | None:
+    m = re.search(r"Error\(Contract, #(?P<code>\d+)\)", output)
+    if not m:
+        return None
+    code = int(m.group("code"))
+    name = CONTRACT_ERROR_NAMES.get(code)
+    if name:
+        return f"Contract error #{code}: {name}"
+    return f"Contract error #{code}: Unknown contract error"
+
+
 def run_stellar_report_and_settle(reading: WeatherReading, policy_id: int) -> tuple[str | None, str]:
     if not DRYTRIGGER_CONTRACT_ID:
         raise HTTPException(status_code=500, detail="DRYTRIGGER_CONTRACT_ID is not configured")
@@ -308,7 +333,9 @@ def run_stellar_report_and_settle(reading: WeatherReading, policy_id: int) -> tu
         # Redact secret key if present
         if ORACLE_SECRET_KEY:
             output = output.replace(ORACLE_SECRET_KEY, "[REDACTED]")
-        raise HTTPException(status_code=502, detail=f"stellar contract invoke failed: {output[-2000:]}")
+        friendly = explain_contract_error(output)
+        detail = f"stellar contract invoke failed: {friendly}. {output[-2000:]}" if friendly else f"stellar contract invoke failed: {output[-2000:]}"
+        raise HTTPException(status_code=502, detail=detail)
 
     tx_hash = None
     for line in output.splitlines():
