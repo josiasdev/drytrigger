@@ -9,7 +9,6 @@ import {
   nativeToScVal,
   rpc,
   scValToNative,
-  xdr,
   Address,
 } from "@stellar/stellar-sdk";
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
@@ -44,10 +43,19 @@ type SettleResponse = {
   dry_run: boolean;
 };
 
+type PolicyRow = {
+  id: string;
+  location: string;
+  thresholdMm: number;
+  payoutXlm: string;
+  status: "Active" | "Paid out" | "Expired";
+  txHash?: string;
+};
+
 const PRESETS: Preset[] = [
-  { name: "Aracoiaba-CE", lat: -4.376, lon: -38.81, thresholdMm: 20 },
-  { name: "Quixada-CE", lat: -4.97, lon: -39.01, thresholdMm: 20 },
-  { name: "Petrolina-PE", lat: -9.39, lon: -40.5, thresholdMm: 15 },
+  { name: "Aracoiaba, CE", lat: -4.376, lon: -38.81, thresholdMm: 20 },
+  { name: "Quixada, CE", lat: -4.97, lon: -39.01, thresholdMm: 20 },
+  { name: "Petrolina, PE", lat: -9.39, lon: -40.5, thresholdMm: 15 },
 ];
 
 const RPC_URL =
@@ -82,12 +90,37 @@ function errMsg(e: unknown): string {
   return String(e);
 }
 
-export default function Home() {
+function shortAddr(value: string): string {
+  if (!value) return "Not connected";
+  if (value.length <= 14) return value;
+  return `${value.slice(0, 6)}...${value.slice(-6)}`;
+}
+
+function formatDate(ms: number): string {
+  if (!ms) return "Not available";
+  try {
+    return new Date(ms).toLocaleString("en-US", { timeZone: "UTC" }) + " UTC";
+  } catch {
+    return String(ms);
+  }
+}
+
+function statusStyle(status: PolicyRow["status"]) {
+  if (status === "Paid out") {
+    return "bg-[#FEF9C3] text-[#854D0E] border-[#FDE047]";
+  }
+  if (status === "Expired") {
+    return "bg-[#F5F5F4] text-[#57534E] border-[#E7E5E4]";
+  }
+  return "bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]";
+}
+
+export default function Dashboard() {
   const [address, setAddress] = useState<string>("");
-  const [presetName, setPresetName] = useState(PRESETS[0].name);
+  const [presetName, setPresetName] = useState(PRESETS[1].name);
   const [policyId, setPolicyId] = useState<string>("1");
   const [thresholdMm, setThresholdMm] = useState<string>("20");
-  const [payoutXlm, setPayoutXlm] = useState<string>("10");
+  const [payoutXlm, setPayoutXlm] = useState<string>("1");
   const [divergenceMm, setDivergenceMm] = useState<string>("10");
   const [durationHours, setDurationHours] = useState<string>("24");
   const [poolBalance, setPoolBalance] = useState<string>("-");
@@ -100,6 +133,7 @@ export default function Home() {
     payloadHash?: string;
     details?: string;
   } | null>(null);
+  const [policies, setPolicies] = useState<PolicyRow[]>([]);
 
   const preset = useMemo(
     () => PRESETS.find((p) => p.name === presetName) || PRESETS[0],
@@ -119,6 +153,21 @@ export default function Home() {
 
   const server = useMemo(() => new rpc.Server(RPC_URL), []);
 
+  const reservedStroops = useMemo(() => {
+    return policies
+      .filter((p) => p.status === "Active")
+      .reduce((sum, p) => sum + BigInt(Math.round(Number(p.payoutXlm) * 10000000)), BigInt(0));
+  }, [policies]);
+
+  const availableXlm = useMemo(() => {
+    if (poolBalance === "-") return "-";
+    const total = Number(poolBalance.replace(" XLM", ""));
+    if (Number.isNaN(total)) return "-";
+    const reserved = Number(reservedStroops) / 10000000;
+    const available = Math.max(0, total - reserved);
+    return `${available.toFixed(7)} XLM`;
+  }, [poolBalance, reservedStroops]);
+
   async function connectWallet() {
     setBusy("Connecting wallet...");
     setStatus("");
@@ -126,7 +175,7 @@ export default function Home() {
       const { address: addr } = await StellarWalletsKit.authModal();
       if (addr) {
         setAddress(addr);
-        setStatus(`Wallet connected: ${addr}`);
+        setStatus(`Wallet connected: ${shortAddr(addr)}`);
       }
     } catch (e) {
       setStatus(`Wallet connection failed: ${errMsg(e)}`);
@@ -137,10 +186,10 @@ export default function Home() {
 
   async function refreshPoolBalance() {
     if (!CONTRACT_ID) {
-      setStatus("Missing NEXT_PUBLIC_CONTRACT_ID.");
+      setStatus("Missing contract configuration.");
       return;
     }
-    setBusy("Reading pool balance...");
+    setBusy("Loading pool...");
     setStatus("");
     try {
       const token = new Contract(NATIVE_TOKEN_ID);
@@ -168,7 +217,7 @@ export default function Home() {
     }
   }
 
-  async function signAndSend(contractCall: xdr.Operation) {
+  async function signAndSend(contractCall: any) {
     if (!address) throw new Error("Connect a wallet first.");
     const source = await server.getAccount(address);
     const tx = new TransactionBuilder(source, {
@@ -189,7 +238,6 @@ export default function Home() {
     if (send.status === "ERROR") {
       throw new Error(`Send failed: ${JSON.stringify(send.errorResult)}`);
     }
-    // poll
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 1500));
       const txRes = await server.getTransaction(send.hash);
@@ -205,7 +253,7 @@ export default function Home() {
 
   async function createPolicy() {
     if (!CONTRACT_ID) {
-      setStatus("Missing NEXT_PUBLIC_CONTRACT_ID.");
+      setStatus("Missing contract configuration.");
       return;
     }
     setBusy("Creating policy...");
@@ -230,13 +278,26 @@ export default function Home() {
         const ret = result.returnValue;
         if (ret) createdId = String(scValToNative(ret));
       }
-      if (createdId) setPolicyId(createdId);
+      if (createdId) {
+        setPolicyId(createdId);
+        setPolicies((prev) => [
+          {
+            id: createdId,
+            location: preset.name,
+            thresholdMm: Number(thresholdMm),
+            payoutXlm: Number(payoutXlm).toFixed(2),
+            status: "Active",
+            txHash: hash,
+          },
+          ...prev.filter((p) => p.id !== createdId),
+        ]);
+      }
       setReceipt({
         label: "Policy created",
         txHash: hash,
-        details: createdId ? `Policy ID: ${createdId}` : "Policy created on-chain.",
+        details: createdId ? `Policy ID: ${createdId}` : "Policy created on Stellar Testnet.",
       });
-      setStatus(`Policy created. TX: ${hash}`);
+      setStatus(`Policy created. Transaction: ${hash}`);
     } catch (e) {
       setStatus(`Create policy failed: ${errMsg(e)}`);
     } finally {
@@ -244,8 +305,8 @@ export default function Home() {
     }
   }
 
-  async function checkRealWeather() {
-    setBusy("Checking real weather...");
+  async function checkLiveWeather() {
+    setBusy("Checking live weather...");
     setStatus("");
     try {
       const resp = await fetch(`${WORKER_URL}/weather`, {
@@ -255,16 +316,16 @@ export default function Home() {
       });
       const data = (await resp.json()) as WeatherReading | { detail?: string };
       if (!resp.ok) {
-        throw new Error((data as { detail?: string }).detail || "Worker error");
+        throw new Error((data as { detail?: string }).detail || "Weather service error");
       }
       const reading = data as WeatherReading;
       setWeather(reading);
       setReceipt({
-        label: "Real weather checked",
+        label: "Live weather checked",
         payloadHash: reading.payload_hash_hex,
-        details: `A=${reading.source_a_mm}mm B=${reading.source_b_mm}mm settled=${reading.settled_mm}mm`,
+        details: `Open-Meteo: ${reading.source_a_mm} mm, NASA POWER: ${reading.source_b_mm} mm, settled: ${reading.settled_mm} mm.`,
       });
-      setStatus("Real weather fetched from Open-Meteo and NASA POWER.");
+      setStatus("Live weather fetched from Open-Meteo and NASA POWER.");
     } catch (e) {
       setStatus(`Weather check failed: ${errMsg(e)}`);
     } finally {
@@ -273,7 +334,7 @@ export default function Home() {
   }
 
   async function simulateDrought() {
-    setBusy("Submitting drought simulation...");
+    setBusy("Submitting demo drought check...");
     setStatus("");
     try {
       const resp = await fetch(`${WORKER_URL}/settle`, {
@@ -290,20 +351,25 @@ export default function Home() {
       });
       const data = (await resp.json()) as SettleResponse | { detail?: string };
       if (!resp.ok) {
-        throw new Error((data as { detail?: string }).detail || "Worker error");
+        throw new Error((data as { detail?: string }).detail || "Weather service error");
       }
       const settled = data as SettleResponse;
       setWeather(settled.reading);
       setReceipt({
-        label: "Drought simulation submitted (oracle signed)",
+        label: "Drought simulation submitted",
         txHash: settled.tx_hash || undefined,
         payloadHash: settled.reading.payload_hash_hex,
-        details: `settled=${settled.reading.settled_mm}mm threshold=${thresholdMm}mm`,
+        details: `Settled rainfall: ${settled.reading.settled_mm} mm. Rain trigger: ${thresholdMm} mm.`,
       });
+      if (settled.tx_hash) {
+        setPolicies((prev) =>
+          prev.map((p) => (p.id === String(policyId) ? { ...p, status: "Paid out", txHash: settled.tx_hash || p.txHash } : p)),
+        );
+      }
       setStatus(
         settled.tx_hash
-          ? `Drought simulation sent. TX: ${settled.tx_hash}`
-          : "Drought simulation processed (see receipt).",
+          ? `Drought simulation sent. Transaction: ${settled.tx_hash}`
+          : "Drought simulation processed. No on-chain transaction was returned.",
       );
       await refreshPoolBalance();
     } catch (e) {
@@ -313,248 +379,385 @@ export default function Home() {
     }
   }
 
+  const maxBar = Math.max(
+    30,
+    weather?.source_a_mm ?? 0,
+    weather?.source_b_mm ?? 0,
+    Number(thresholdMm) || 0,
+    weather?.settled_mm ?? 0,
+  );
+
+  function barWidth(value: number) {
+    return `${Math.max(4, Math.round((value / maxBar) * 100))}%`;
+  }
+
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-7xl px-6 py-10">
-        <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="mb-2 text-sm uppercase tracking-[0.2em] text-emerald-300">
-              Stellar Testnet / Protocol 30 Bell
-            </p>
-            <h1 className="text-4xl font-semibold tracking-tight">DryTrigger</h1>
-            <p className="mt-2 max-w-3xl text-slate-300">
-              Parametric drought insurance with a multisource Weather Guard
-              (Open-Meteo + NASA POWER). Automatic on-chain payout when
-              settled rainfall falls below the policy threshold.
-            </p>
+    <main className="min-h-screen bg-[#F8F8F7] text-[#0F0F0F]">
+      <div className="mx-auto max-w-7xl px-6 py-8">
+        <header className="mb-10 flex flex-col gap-4 border-b border-[#E5E5E0] pb-6 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FDDA24] text-sm font-semibold text-[#0F0F0F]">
+              DT
+            </div>
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-semibold tracking-[-0.02em]">DryTrigger</h1>
+                <span className="rounded-full border border-[#E5E5E0] bg-white px-3 py-1 text-xs font-medium text-[#525252]">
+                  Stellar Testnet
+                </span>
+              </div>
+              <p className="text-sm text-[#525252]">Parametric drought protection</p>
+            </div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
+            {address && (
+              <span className="hidden rounded-full border border-[#E5E5E0] bg-white px-3 py-2 font-mono text-xs text-[#525252] md:inline-block">
+                {shortAddr(address)}
+              </span>
+            )}
             <button
               onClick={connectWallet}
-              className="rounded-lg bg-emerald-400 px-4 py-2 font-medium text-slate-950 hover:bg-emerald-300 disabled:opacity-50"
+              className="rounded-lg bg-[#FDDA24] px-4 py-2.5 text-sm font-semibold text-[#0F0F0F] hover:bg-[#F2CD00] disabled:opacity-60"
               disabled={!!busy}
             >
-              {address ? "Wallet Connected" : "Connect Wallet"}
-            </button>
-            <button
-              onClick={refreshPoolBalance}
-              className="rounded-lg border border-slate-700 px-4 py-2 hover:bg-slate-900 disabled:opacity-50"
-              disabled={!!busy}
-            >
-              Refresh Pool
+              {address ? "Wallet connected" : "Connect wallet"}
             </button>
           </div>
         </header>
 
-        <div className="mb-6 grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-sm text-slate-400">Contract ID</div>
-            <div className="mt-1 break-all font-mono text-xs text-slate-200">
-              {CONTRACT_ID || "Not configured"}
-            </div>
-            {CONTRACT_ID && (
-              <a
-                className="mt-2 inline-block text-sm text-emerald-300 underline"
-                href={`${EXPLORER_BASE}/contract/${CONTRACT_ID}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View on Stellar Expert
-              </a>
-            )}
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-sm text-slate-400">Pool Liquidity (native XLM)</div>
-            <div className="mt-1 text-2xl font-semibold">{poolBalance}</div>
-            <div className="mt-1 text-xs text-slate-400">Vault token: {NATIVE_TOKEN_ID.slice(0, 8)}...</div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-sm text-slate-400">Connected Wallet</div>
-            <div className="mt-1 break-all font-mono text-xs text-slate-200">
-              {address || "Not connected"}
-            </div>
-          </div>
-        </div>
+        <section className="mb-10 max-w-4xl">
+          <p className="mb-3 text-sm font-medium uppercase tracking-[0.14em] text-[#525252]">
+            Automatic protection for small farms
+          </p>
+          <h2 className="text-4xl font-semibold tracking-[-0.02em] text-[#0F0F0F] md:text-5xl">
+            Automatic drought protection for small farms.
+          </h2>
+          <p className="mt-4 max-w-3xl text-lg leading-8 text-[#525252]">
+            Two public weather sources confirm rainfall. If rain drops below the limit, payout goes straight to the farmer on Stellar.
+          </p>
+        </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-            <h2 className="text-xl font-semibold">1. Create Policy</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Regional preset, threshold and payout are recorded on-chain.
-            </p>
+        <section className="mb-10 grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-[#E5E5E0] bg-white p-5">
+            <div className="text-sm text-[#525252]">Total pool</div>
+            <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{poolBalance}</div>
+            <div className="mt-2 text-xs text-[#525252]">Funds available in the contract vault.</div>
+          </div>
+          <div className="rounded-xl border border-[#E5E5E0] bg-white p-5">
+            <div className="text-sm text-[#525252]">Reserved for policies</div>
+            <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">
+              {policies.length > 0 ? `${stroopsToXlm(reservedStroops)} XLM` : "-"}
+            </div>
+            <div className="mt-2 text-xs text-[#525252]">Estimated from policies created in this session.</div>
+          </div>
+          <div className="rounded-xl border border-[#E5E5E0] bg-white p-5">
+            <div className="text-sm text-[#525252]">Available to insure</div>
+            <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">
+              {policies.length > 0 ? availableXlm : poolBalance}
+            </div>
+            <div className="mt-2 text-xs text-[#525252]">Pool balance minus reserved payouts.</div>
+          </div>
+        </section>
 
-            <div className="mt-4 grid gap-4">
-              <label className="grid gap-1 text-sm">
-                <span className="text-slate-300">Regional preset</span>
-                <select
-                  value={presetName}
-                  onChange={(e) => setPresetName(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+        <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="rounded-xl border border-[#E5E5E0] bg-white p-6">
+            <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h3 className="text-xl font-semibold tracking-[-0.02em]">Active policies</h3>
+                <p className="mt-1 text-sm text-[#525252]">Create a policy and track its status.</p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={refreshPoolBalance}
+                  className="rounded-lg border border-[#D4D4D0] bg-white px-4 py-2 text-sm font-medium text-[#0F0F0F] hover:bg-[#F8F8F7] disabled:opacity-60"
+                  disabled={!!busy}
                 >
-                  {PRESETS.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name} ({p.lat}, {p.lon})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Refresh pool
+                </button>
+                <a
+                  href="#create-policy"
+                  className="rounded-lg bg-[#FDDA24] px-4 py-2 text-sm font-semibold text-[#0F0F0F] hover:bg-[#F2CD00]"
+                >
+                  Create policy
+                </a>
+              </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <label className="grid gap-1 text-sm">
-                  <span className="text-slate-300">Threshold (mm)</span>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#E5E5E0] text-[#525252]">
+                    <th className="py-3 pr-4 font-medium">Location</th>
+                    <th className="py-3 pr-4 font-medium">Rain trigger</th>
+                    <th className="py-3 pr-4 font-medium">Payout</th>
+                    <th className="py-3 pr-4 font-medium">Status</th>
+                    <th className="py-3 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {policies.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[#525252]">
+                        No policies in this session yet. Create one to get started.
+                      </td>
+                    </tr>
+                  ) : (
+                    policies.map((p) => (
+                      <tr key={p.id} className="border-b border-[#F0F0EC]">
+                        <td className="py-4 pr-4 font-medium text-[#0F0F0F]">{p.location}</td>
+                        <td className="py-4 pr-4 text-[#525252]">Below {p.thresholdMm} mm</td>
+                        <td className="py-4 pr-4 font-mono text-[#0F0F0F]">{p.payoutXlm} XLM</td>
+                        <td className="py-4 pr-4">
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${statusStyle(p.status)}`}>
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="py-4">
+                          <button
+                            onClick={() => setPolicyId(p.id)}
+                            className="text-sm font-medium text-[#0F0F0F] underline decoration-[#D4D4D0] underline-offset-4 hover:decoration-[#0F0F0F]"
+                          >
+                            View details
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-8 border-t border-[#E5E5E0] pt-6">
+              <h4 id="create-policy" className="text-base font-semibold tracking-[-0.02em]">Create policy</h4>
+              <p className="mt-1 text-sm text-[#525252]">Set the location, rain limit, and payout amount.</p>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-[#525252]">Location preset</span>
+                  <select
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
+                  >
+                    {PRESETS.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-[#525252]">Rain trigger (mm)</span>
                   <input
                     value={thresholdMm}
                     onChange={(e) => setThresholdMm(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                    className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
                     type="number"
                     min="0"
                   />
                 </label>
-                <label className="grid gap-1 text-sm">
-                  <span className="text-slate-300">Payout (XLM)</span>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-[#525252]">Payout (XLM)</span>
                   <input
                     value={payoutXlm}
                     onChange={(e) => setPayoutXlm(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                    className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
                     type="number"
                     min="0"
                     step="0.1"
                   />
                 </label>
-                <label className="grid gap-1 text-sm">
-                  <span className="text-slate-300">Max divergence (mm)</span>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-[#525252]">Allowed source gap (mm)</span>
                   <input
                     value={divergenceMm}
                     onChange={(e) => setDivergenceMm(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                    className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
                     type="number"
                     min="0"
                   />
                 </label>
-                <label className="grid gap-1 text-sm">
-                  <span className="text-slate-300">Duration (hours)</span>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-[#525252]">Policy duration (hours)</span>
                   <input
                     value={durationHours}
                     onChange={(e) => setDurationHours(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                    className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
                     type="number"
                     min="1"
                   />
                 </label>
+                <div className="flex items-end">
+                  <button
+                    onClick={createPolicy}
+                    disabled={!!busy || !address}
+                    className="w-full rounded-lg bg-[#FDDA24] px-4 py-2.5 text-sm font-semibold text-[#0F0F0F] hover:bg-[#F2CD00] disabled:opacity-60"
+                  >
+                    Create policy
+                  </button>
+                </div>
               </div>
-
-              <button
-                onClick={createPolicy}
-                disabled={!!busy || !address}
-                className="rounded-lg bg-sky-400 px-4 py-2 font-medium text-slate-950 hover:bg-sky-300 disabled:opacity-50"
-              >
-                Create Policy (wallet signed)
-              </button>
-              <p className="text-xs text-slate-400">
-                Requires a connected wallet on Stellar Testnet. The connected wallet is the farmer address.
+              <p className="mt-3 text-xs text-[#525252]">
+                The connected wallet is used as the farmer address on Stellar Testnet.
               </p>
             </div>
           </section>
-
-          <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-            <h2 className="text-xl font-semibold">2. Weather Guard Check</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Real mode fetches Open-Meteo + NASA POWER. Demo mode submits an
-              oracle-signed drought report below the threshold.
+          <section className="rounded-xl border border-[#E5E5E0] bg-white p-6">
+            <h3 className="text-xl font-semibold tracking-[-0.02em]">Policy check</h3>
+            <p className="mt-1 text-sm text-[#525252]">
+              Check rainfall for the selected location and policy.
             </p>
 
-            <div className="mt-4 grid gap-4">
-              <label className="grid gap-1 text-sm">
-                <span className="text-slate-300">Policy ID to settle</span>
+            <div className="mt-5 grid gap-4">
+              <label className="grid gap-1.5 text-sm">
+                <span className="text-[#525252]">Policy ID</span>
                 <input
                   value={policyId}
                   onChange={(e) => setPolicyId(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                  className="rounded-lg border border-[#D4D4D0] bg-white px-3 py-2.5 font-mono text-sm text-[#0F0F0F] outline-none focus:border-[#0F0F0F]"
                   type="number"
                   min="1"
                 />
               </label>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="rounded-lg border border-[#E5E5E0] bg-[#F8F8F7] p-4">
+                <div className="text-sm font-medium text-[#0F0F0F]">Selected location</div>
+                <div className="mt-1 text-sm text-[#525252]">
+                  {preset.name} ({preset.lat}, {preset.lon})
+                </div>
+                <div className="mt-1 text-sm text-[#525252]">Rain trigger: below {thresholdMm} mm</div>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <button
-                  onClick={checkRealWeather}
+                  onClick={checkLiveWeather}
                   disabled={!!busy}
-                  className="rounded-lg border border-emerald-400/60 px-4 py-2 text-emerald-200 hover:bg-emerald-950/40 disabled:opacity-50"
+                  className="rounded-lg border border-[#D4D4D0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F0F0F] hover:bg-[#F8F8F7] disabled:opacity-60"
                 >
-                  Verificar Clima Real
+                  Check live weather
                 </button>
                 <button
                   onClick={simulateDrought}
                   disabled={!!busy}
-                  className="rounded-lg bg-amber-400 px-4 py-2 font-medium text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                  className="rounded-lg bg-[#FDDA24] px-4 py-2.5 text-sm font-semibold text-[#0F0F0F] hover:bg-[#F2CD00] disabled:opacity-60"
                 >
-                  Simular Seca (Modo Demo)
+                  Simulate drought (demo)
                 </button>
               </div>
+              <div className="rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+                Simulated weather input for testing. Real payout on Stellar Testnet.
+              </div>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm">
-                <div className="font-medium text-slate-200">Latest weather reading</div>
+              <div className="rounded-lg border border-[#E5E5E0] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="text-sm font-medium text-[#0F0F0F]">Rainfall comparison</div>
+                  <div className="text-xs text-[#525252]">Lower values mean drier conditions</div>
+                </div>
                 {weather ? (
-                  <div className="mt-2 space-y-1 text-slate-300">
-                    <div>Preset: {preset.name} ({preset.lat}, {preset.lon})</div>
-                    <div>Date (UTC): {weather.date_utc}</div>
-                    <div>Source A ({weather.source_a_name}): {weather.source_a_mm} mm</div>
-                    <div>Source B ({weather.source_b_name}): {weather.source_b_mm} mm</div>
-                    <div>Settled (average): {weather.settled_mm} mm</div>
-                    <div className="break-all font-mono text-xs text-slate-400">
-                      payload_hash: {weather.payload_hash_hex}
+                  <div className="space-y-3">
+                    <div>
+                      <div className="mb-1 flex justify-between text-xs text-[#525252]">
+                        <span>Open-Meteo</span><span className="font-mono">{weather.source_a_mm} mm</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#F0F0EC]">
+                        <div className="h-2 rounded-full bg-[#0F0F0F]" style={{ width: barWidth(weather.source_a_mm) }} />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-xs text-[#525252]">
+                        <span>NASA POWER</span><span className="font-mono">{weather.source_b_mm} mm</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#F0F0EC]">
+                        <div className="h-2 rounded-full bg-[#737373]" style={{ width: barWidth(weather.source_b_mm) }} />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-xs text-[#525252]">
+                        <span>Payout trigger</span><span className="font-mono">{thresholdMm} mm</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#F0F0EC]">
+                        <div className="h-2 rounded-full bg-[#FDDA24]" style={{ width: barWidth(Number(thresholdMm) || 0) }} />
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-[#F8F8F7] px-3 py-2 text-sm text-[#0F0F0F]">
+                      Settled rainfall: <span className="font-mono font-medium">{weather.settled_mm} mm</span>
                     </div>
                   </div>
                 ) : (
-                  <p className="mt-2 text-slate-400">No reading yet.</p>
+                  <p className="text-sm text-[#525252]">No weather check yet. Use "Check live weather" to load real data.</p>
                 )}
               </div>
+
+              <div className="rounded-lg border border-[#E5E5E0] bg-[#F8F8F7] p-4">
+                <div className="text-sm font-medium text-[#0F0F0F]">Status</div>
+                <p className="mt-2 text-sm text-[#525252]">{busy || status || "Ready."}</p>
+                {receipt && (
+                  <div className="mt-3 space-y-1 text-sm">
+                    <div className="font-medium text-[#0F0F0F]">{receipt.label}</div>
+                    {receipt.details && <div className="text-[#525252]">{receipt.details}</div>}
+                    {receipt.txHash && (
+                      <a
+                        className="inline-block font-medium text-[#0F0F0F] underline decoration-[#D4D4D0] underline-offset-4 hover:decoration-[#0F0F0F]"
+                        href={`${EXPLORER_BASE}/tx/${receipt.txHash}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        View transaction on Stellar Expert
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <details className="rounded-lg border border-[#E5E5E0] bg-white p-4">
+                <summary className="cursor-pointer text-sm font-medium text-[#0F0F0F]">
+                  View verification details
+                </summary>
+                <div className="mt-4 space-y-3 text-sm">
+                  <div>
+                    <div className="text-[#525252]">Contract ID</div>
+                    <div className="mt-1 break-all font-mono text-xs text-[#0F0F0F]">{CONTRACT_ID || "Not configured"}</div>
+                  </div>
+                  <div>
+                    <div className="text-[#525252]">Data receipt (SHA-256)</div>
+                    <div className="mt-1 break-all font-mono text-xs text-[#0F0F0F]">
+                      {weather?.payload_hash_hex || receipt?.payloadHash || "Not available"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#525252]">Coordinates</div>
+                    <div className="mt-1 font-mono text-xs text-[#0F0F0F]">
+                      {preset.lat}, {preset.lon}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#525252]">Last updated</div>
+                    <div className="mt-1 font-mono text-xs text-[#0F0F0F]">
+                      {weather ? formatDate(weather.observed_at_ms) : "Not available"}
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
           </section>
         </div>
 
-        <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-          <h2 className="text-xl font-semibold">3. On-chain Receipt</h2>
-          <div className="mt-3 grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-sm">
-              <div className="text-slate-400">Status</div>
-              <div className="mt-1 text-slate-100">{busy || status || "Ready."}</div>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-sm">
-              <div className="text-slate-400">Receipt</div>
-              {receipt ? (
-                <div className="mt-2 space-y-1">
-                  <div className="font-medium text-slate-100">{receipt.label}</div>
-                  {receipt.details && <div className="text-slate-300">{receipt.details}</div>}
-                  {receipt.payloadHash && (
-                    <div className="break-all font-mono text-xs text-slate-400">
-                      payload_hash: {receipt.payloadHash}
-                    </div>
-                  )}
-                  {receipt.txHash && (
-                    <a
-                      className="inline-block text-emerald-300 underline"
-                      href={`${EXPLORER_BASE}/tx/${receipt.txHash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View TX on Stellar Expert
-                    </a>
-                  )}
-                </div>
-              ) : (
-                <p className="mt-2 text-slate-400">No receipt yet.</p>
-              )}
-            </div>
+        <footer className="mt-10 flex flex-col gap-3 border-t border-[#E5E5E0] pt-6 text-sm text-[#525252] md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>DryTrigger on Stellar Testnet</span>
+            {CONTRACT_ID && (
+              <a
+                className="font-mono text-xs text-[#0F0F0F] underline decoration-[#D4D4D0] underline-offset-4 hover:decoration-[#0F0F0F]"
+                href={`${EXPLORER_BASE}/contract/${CONTRACT_ID}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Contract: {CONTRACT_ID.slice(0, 8)}...{CONTRACT_ID.slice(-8)}
+              </a>
+            )}
           </div>
-        </section>
-
-        <footer className="mt-8 text-xs text-slate-500">
-          <p>
-            Demo note: "Simular Seca (Modo Demo)" sends an oracle-signed report below the threshold
-            through the DryTrigger oracle worker to demonstrate automatic payout on Testnet.
-            Real weather mode reads Open-Meteo and NASA POWER.
-          </p>
+          <div>
+            Built by Josias Batista for Stellar Hacks: Full Orbit.
+          </div>
         </footer>
       </div>
     </main>
