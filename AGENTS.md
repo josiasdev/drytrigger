@@ -77,5 +77,7 @@ Never commit `.env` files or secret keys.
 - Contract ID: `CCC472W4MM5YPHORGOSGJVXQXHBVIDGMTW6TAK5U5DTJTIUANIWW5QKP`
 - Init TX: `4ad34d4b42eba632feb41d92b2c4a31752c867acf006fcbecca72d4e63f23f05`
 - Fund pool TX: `203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b`
+- Create policy TX: `98a4f5581b61980897b708fb073c05e6e33e5296b1e81eefc0f4fc79a7dd6bb3`
+- Report and settle payout TX: `32ef90436d094550ee32d1e631c2bb4f9b9df1b93e853b30334265e5a04176e1`
 
 See `README.md` for full links and details.
