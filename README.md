@@ -26,10 +26,10 @@ DryTrigger uses a parametric policy:
 ## Demo Video
 
 - Title: DryTrigger - Parametric Drought Insurance on Stellar | Stellar Hacks: Full Orbit
-- YouTube: [https://youtu.be/Iwhf5JzPez4](https://youtu.be/Iwhf5JzPez4)
+- YouTube: [https://youtu.be/UdPY8Cb5JKU](https://youtu.be/UdPY8Cb5JKU)
 - Content covered: problem overview, Live Weather Mode (Open-Meteo and NASA POWER), Demo Drought Mode on Stellar Testnet (clearly labeled as simulated), Weather Guard architecture, and on-chain evidence.
 
-[![DryTrigger Demo Video](https://img.youtube.com/vi/Iwhf5JzPez4/maxresdefault.jpg)](https://youtu.be/Iwhf5JzPez4)
+[![DryTrigger Demo Video](https://img.youtube.com/vi/UdPY8Cb5JKU/maxresdefault.jpg)](https://youtu.be/UdPY8Cb5JKU)
 
 ## Screenshots
 
