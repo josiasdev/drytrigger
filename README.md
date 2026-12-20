@@ -136,3 +136,11 @@ Testnet demo config (public): admin/oracle `GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH
 ## License
 
 TBD.
+
+## Author
+
+Josias Batista
+
+- GitHub: https://github.com/josiasdev
+- LinkedIn: https://www.linkedin.com/in/josias-batista/
+- Portfolio: https://josias-batista-portfolio.vercel.app
