@@ -110,6 +110,16 @@ Public interface:
 
 This follows the project honesty rule: simulated demo payouts are never presented as real-world drought events.
 
+## Live Deployment
+
+- **Web app (Vercel):** https://drytrigger-web.vercel.app
+- **Oracle worker (Render, Free):** https://drytrigger-oracle-worker-uhfh.onrender.com
+- **Worker health check:** https://drytrigger-oracle-worker-uhfh.onrender.com/health
+
+Deployment config:
+- `render.yaml` (Render Blueprint)
+- `DEPLOY.md` (step-by-step free deploy guide)
+
 ## How to Run
 
 One-command run (worker + web):
@@ -146,7 +156,7 @@ npm install
 npm run build
 ```
 
-For local (non-Docker) setup and on-chain oracle configuration, see `AGENTS.md`.
+For local setup details and on-chain oracle configuration, see `AGENTS.md`.
 
 ## Tech Stack
 
@@ -197,6 +207,19 @@ AI tools were used transparently to accelerate specific parts of DryTrigger duri
 - Use `.env.example` files for configuration templates.
 - On-chain behavior is verifiable through contract source, tests, and Testnet transaction hashes.
 
+## Demo Video
+
+- Pitch demo video (EN): `out/drytrigger_demo_pitch_en_fixed.mp4` (generated locally)
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+
+## Author
+
+Josias Batista
+
+- GitHub: https://github.com/josiasdev
+- LinkedIn: https://www.linkedin.com/in/josias-batista/
+- Portfolio: https://josias-batista-portfolio.vercel.app

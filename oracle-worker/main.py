@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 load_dotenv()
@@ -32,6 +33,19 @@ NASA_POWER_BASE_URL = os.getenv(
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "15"))
 
 app = FastAPI(title="DryTrigger Oracle Worker", version="0.1.0")
+allowed_origins = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_origin_regex=os.getenv("ALLOWED_ORIGIN_REGEX", r"https://.*\.vercel\.app"),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class WeatherRequest(BaseModel):
@@ -147,8 +161,8 @@ async def fetch_nasa_power_mm(client: httpx.AsyncClient, lat: float, lon: float,
     candidates = [date_utc]
     try:
         dt = datetime.strptime(date_utc, "%Y-%m-%d")
-        candidates.append((dt - timedelta(days=1)).strftime("%Y-%m-%d"))
-        candidates.append((dt - timedelta(days=2)).strftime("%Y-%m-%d"))
+        for i in range(1, 8):
+            candidates.append((dt - timedelta(days=i)).strftime("%Y-%m-%d"))
     except ValueError:
         pass
 
