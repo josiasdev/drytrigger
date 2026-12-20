@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import os
 import subprocess
 import time

@@ -16,6 +16,23 @@ export const metadata: Metadata = {
   title: "DryTrigger | Parametric Drought Insurance on Stellar",
   description:
     "Automatic drought protection for small farms. Payouts are released on Stellar when public weather sources confirm drought conditions.",
+  icons: {
+    icon: "/icon.png",
+    apple: "/apple-icon.png",
+  },
+  openGraph: {
+    title: "DryTrigger | Parametric Drought Insurance on Stellar",
+    description:
+      "Automatic drought protection for small farms. Payouts are released on Stellar when public weather sources confirm drought conditions.",
+    images: ["/images/og-drytrigger.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "DryTrigger | Parametric Drought Insurance on Stellar",
+    description:
+      "Automatic drought protection for small farms. Payouts are released on Stellar when public weather sources confirm drought conditions.",
+    images: ["/images/og-drytrigger.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

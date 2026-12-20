@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import DryTriggerLogo from "@/components/DryTriggerLogo";
 import {
   Account,
   Contract,
@@ -141,8 +142,13 @@ export default function Dashboard() {
   );
 
   useEffect(() => {
+    const network =
+      (process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet").toLowerCase() === "public" ||
+      (process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet").toLowerCase() === "mainnet"
+        ? Networks.PUBLIC
+        : Networks.TESTNET;
     StellarWalletsKit.init({
-      network: Networks.TESTNET,
+      network,
       modules: defaultModules(),
     });
   }, []);
@@ -217,9 +223,23 @@ export default function Dashboard() {
     }
   }
 
+  async function getSourceAccount(accountAddress: string) {
+    try {
+      return await server.getAccount(accountAddress);
+    } catch (e) {
+      const message = errMsg(e).toLowerCase();
+      if (message.includes("not found") || message.includes("resource missing")) {
+        throw new Error(
+          `Account not found on ${NETWORK_PASSPHRASE.includes("Test") ? "Stellar Testnet" : "the configured network"}: ${accountAddress}. Fund this account on the same network as the app, then try again.`
+        );
+      }
+      throw e;
+    }
+  }
+
   async function signAndSend(contractCall: any) {
     if (!address) throw new Error("Connect a wallet first.");
-    const source = await server.getAccount(address);
+    const source = await getSourceAccount(address);
     const tx = new TransactionBuilder(source, {
       fee: BASE_FEE,
       networkPassphrase: NETWORK_PASSPHRASE,
@@ -394,24 +414,18 @@ export default function Dashboard() {
   return (
     <main className="min-h-screen bg-[#F8F8F7] text-[#0F0F0F]">
       <div className="mx-auto max-w-7xl px-6 py-8">
-        <header className="mb-10 flex flex-col gap-4 border-b border-[#E5E5E0] pb-6 md:flex-row md:items-center md:justify-between">
+        <header className="mb-10 flex flex-col gap-4 rounded-2xl border border-[#1C2A3D] bg-[#0E1425] px-6 py-5 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FDDA24] text-sm font-semibold text-[#0F0F0F]">
-              DT
-            </div>
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-semibold tracking-[-0.02em]">DryTrigger</h1>
-                <span className="rounded-full border border-[#E5E5E0] bg-white px-3 py-1 text-xs font-medium text-[#525252]">
-                  Stellar Testnet
-                </span>
-              </div>
-              <p className="text-sm text-[#525252]">Parametric drought protection</p>
-            </div>
+            <DryTriggerLogo
+              variant="lockup"
+              size={44}
+              showNetworkTag
+              networkLabel={NETWORK_PASSPHRASE.includes("Test") ? "Stellar Testnet" : "Stellar Mainnet"}
+            />
           </div>
           <div className="flex items-center gap-3">
             {address && (
-              <span className="hidden rounded-full border border-[#E5E5E0] bg-white px-3 py-2 font-mono text-xs text-[#525252] md:inline-block">
+              <span className="hidden rounded-full border border-[#2A3A52] bg-[#111B2B] px-3 py-2 font-mono text-xs text-[#C7D2E0] md:inline-block">
                 {shortAddr(address)}
               </span>
             )}
@@ -741,9 +755,10 @@ export default function Dashboard() {
           </section>
         </div>
 
-        <footer className="mt-10 flex flex-col gap-3 border-t border-[#E5E5E0] pt-6 text-sm text-[#525252] md:flex-row md:items-center md:justify-between">
+        <footer className="mt-10 flex flex-col gap-4 border-t border-[#E5E5E0] pt-6 text-sm text-[#525252] md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span>DryTrigger on Stellar Testnet</span>
+            <DryTriggerLogo variant="mark" size={28} className="mr-1" />
+            <span>DryTrigger on {NETWORK_PASSPHRASE.includes("Test") ? "Stellar Testnet" : "Stellar Mainnet"}</span>
             {CONTRACT_ID && (
               <a
                 className="font-mono text-xs text-[#0F0F0F] underline decoration-[#D4D4D0] underline-offset-4 hover:decoration-[#0F0F0F]"
