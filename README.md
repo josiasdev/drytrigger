@@ -25,16 +25,11 @@ DryTrigger uses a parametric policy:
 
 ## Demo Video
 
-- YouTube demo link: pending upload (replace this line with the public or unlisted YouTube URL after publishing).
+- Title: DryTrigger - Parametric Drought Insurance on Stellar | Stellar Hacks: Full Orbit
+- YouTube: [https://youtu.be/Iwhf5JzPez4](https://youtu.be/Iwhf5JzPez4)
 - Content covered: problem overview, Live Weather Mode (Open-Meteo and NASA POWER), Demo Drought Mode on Stellar Testnet (clearly labeled as simulated), Weather Guard architecture, and on-chain evidence.
 
-<!--
-After uploading to YouTube, replace YOUR_VIDEO_ID below and uncomment this block:
-
-Watch the full demo on YouTube: [https://www.youtube.com/watch?v=YOUR_VIDEO_ID](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
-
-[![DryTrigger Demo Video](https://img.youtube.com/vi/YOUR_VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
--->
+[![DryTrigger Demo Video](https://img.youtube.com/vi/Iwhf5JzPez4/maxresdefault.jpg)](https://youtu.be/Iwhf5JzPez4)
 
 ## Screenshots
 
@@ -204,12 +199,4 @@ AI tools were used transparently to accelerate specific parts of DryTrigger duri
 
 ## License
 
-TBD.
-
-## Author
-
-Josias Batista
-
-- GitHub: https://github.com/josiasdev
-- LinkedIn: https://www.linkedin.com/in/josias-batista/
-- Portfolio: https://josias-batista-portfolio.vercel.app
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
