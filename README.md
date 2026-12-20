@@ -79,10 +79,20 @@ Public interface:
 
 ## Transparency (Real vs. Simulated)
 
-- **Real weather mode (planned):** fetch real precipitation from Open-Meteo and NASA POWER for selected coordinates.
-- **Drought simulation mode (planned, demo):** clearly labeled in the UI and docs. It allows judges to submit an oracle reading below the threshold to trigger an automatic payout on Testnet on demand.
+- **Live Weather Mode (real):** fetches real precipitation from Open-Meteo and NASA POWER for the selected coordinates.
+- **Demo Drought Mode (simulated):** clearly labeled in the UI and docs. It sends a simulated drought reading below the threshold to demonstrate automatic payout on Stellar Testnet.
 
-Current status: Day 1-2 contract, tests, and Testnet deployment are completed. Oracle worker, web dashboard, and Docker packaging are planned in the next phases.
+This follows the project honesty rule: simulated demo payouts are never presented as real-world drought events.
+
+## Live Deployment
+
+- **Web app (Vercel):** https://drytrigger-web.vercel.app
+- **Oracle worker (Render, Free):** https://drytrigger-oracle-worker-uhfh.onrender.com
+- **Worker health check:** https://drytrigger-oracle-worker-uhfh.onrender.com/health
+
+Deployment config:
+- `render.yaml` (Render Blueprint)
+- `DEPLOY.md` (step-by-step free deploy guide)
 
 ## How to Run
 
@@ -102,14 +112,33 @@ Contract tests:
 cargo test --manifest-path contracts/drytrigger_vault/Cargo.toml
 ```
 
-For local (non-Docker) setup and on-chain oracle configuration, see `AGENTS.md`.
+Oracle worker tests:
+
+```bash
+cd oracle-worker
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+pytest -q
+```
+
+Web build:
+
+```bash
+cd web
+npm install
+npm run build
+```
+
+For local setup details and on-chain oracle configuration, see `AGENTS.md`.
 
 ## Tech Stack
 
 - Smart contract: Rust + `soroban-sdk 30.0.0`
 - Tooling: `stellar-cli 30.0.1` (target network: Stellar Testnet, Protocol 30 "Bell")
-- Frontend (planned): Next.js + Tailwind CSS + `@stellar/stellar-sdk 17.4.0` (Node 22.12+) + Stellar Wallets Kit
-- Oracle worker (planned): Python + FastAPI + Open-Meteo + NASA POWER
+- Frontend: Next.js + Tailwind CSS + `@stellar/stellar-sdk 17.4.0` + Stellar Wallets Kit
+- Oracle worker: Python + FastAPI + Open-Meteo + NASA POWER
+- Deploy: Vercel (web) + Render (oracle worker)
 
 ## On-Chain Evidence (Testnet)
 
@@ -122,8 +151,10 @@ For local (non-Docker) setup and on-chain oracle configuration, see `AGENTS.md`.
   - https://stellar.expert/explorer/testnet/tx/4ad34d4b42eba632feb41d92b2c4a31752c867acf006fcbecca72d4e63f23f05
 - TX Hash #1 (fund_pool): `203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b`
   - https://stellar.expert/explorer/testnet/tx/203b65f40450b7ebf5d0e8edc3639b3de2aae6ab94e8f18729d61a18c9bab40b
-- TX Hash #2 (create_policy): pending
-- TX Hash #3 (`report_and_settle` payout): pending
+- TX Hash #2 (create_policy): `98a4f5581b61980897b708fb073c05e6e33e5296b1e81eefc0f4fc79a7dd6bb3`
+  - https://stellar.expert/explorer/testnet/tx/98a4f5581b61980897b708fb073c05e6e33e5296b1e81eefc0f4fc79a7dd6bb3
+- TX Hash #3 (`report_and_settle` payout): `32ef90436d094550ee32d1e631c2bb4f9b9df1b93e853b30334265e5a04176e1`
+  - https://stellar.expert/explorer/testnet/tx/32ef90436d094550ee32d1e631c2bb4f9b9df1b93e853b30334265e5a04176e1
 
 Testnet demo config (public): admin/oracle `GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH7DQC2QNSTKXKTPJNAJDA`, token (native SAC) `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, `max_staleness_ms=3600000`.
 
@@ -133,6 +164,18 @@ Testnet demo config (public): admin/oracle `GDWLZNXYLZC2XELF22SBMN25QZFMAXSCS6UH
 - Use `.env.example` files for configuration templates (to be added with the worker/web setup).
 - On-chain behavior is verifiable through contract source, tests, and Testnet transaction hashes.
 
+## Demo Video
+
+- Pitch demo video (EN): `out/drytrigger_demo_pitch_en_fixed.mp4` (generated locally)
+
 ## License
 
 TBD.
+
+## Author
+
+Josias Batista
+
+- GitHub: https://github.com/josiasdev
+- LinkedIn: https://www.linkedin.com/in/josias-batista/
+- Portfolio: https://josias-batista-portfolio.vercel.app
