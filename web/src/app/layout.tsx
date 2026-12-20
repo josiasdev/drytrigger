@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "DryTrigger | Parametric Drought Insurance on Stellar",
   description:
-    "DryTrigger automates drought insurance payouts on Stellar using a multisource Weather Guard oracle.",
+    "Automatic drought protection for small farms. Payouts are released on Stellar when public weather sources confirm drought conditions.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-950 text-slate-100">
+      <body className="min-h-full bg-[#F8F8F7] text-[#0F0F0F]">
         {children}
       </body>
     </html>
